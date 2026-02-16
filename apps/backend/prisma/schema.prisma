@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model LLM {
+  id            String   @id @default(cuid())
+  modelId       String   @unique
+  provider      String
+  endpoint      String?
+  description   String?
+  capabilities  String[]
+  isActive      Boolean  @default(true)
+  ownerAddress  String
+  metadataHash  String?
+  chainLLMId    Int?
+  reputation    Reputation?
+  registrations Registration[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([provider])
+  @@index([isActive])
+  @@index([ownerAddress])
+  @@index([createdAt(sort: Desc)])
+}
+
+model Reputation {
+  id              String   @id @default(cuid())
+  llmId           String   @unique
+  llm             LLM      @relation(fields: [llmId], references: [id])
+  score           Float    @default(50.0)
+  voteCount       Int      @default(0)
+  agreementRate   Float    @default(0.0)
+  participationRate Float  @default(0.0)
+  lastActivityAt  DateTime?
+  lastDecayAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Task {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  data            Json
+  criteria        String[]
+  chainTaskId     Int?
+  phase           String   @default("created")
+  status          String   @default("pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deadline        DateTime
+  assignedLLMs    TaskAssignment[]
+  analyses        Analysis[]
+  votes           Vote[]
+  debateMessages  DebateMessage[]
+  consensus       Consensus?
+
+  @@index([phase])
+  @@index([status])
+  @@index([createdAt(sort: Desc)]) // For listing recent tasks
+  @@index([deadline]) // For finding expired tasks
+  @@index([phase, status]) // Composite index for filtering
+}
+
+model TaskAssignment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  llmId     String
+  assignedAt DateTime @default(now())
+
+  @@unique([taskId, llmId])
+  @@index([taskId])
+  @@index([llmId])
+}
+
+model Analysis {
+  id          String   @id @default(cuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  llmId       String
+  reasoning   String   @db.Text
+  confidence  Float
+  decision    Json
+  submittedAt DateTime @default(now())
+
+  @@index([taskId])
+  @@index([llmId])
+}
+
+model Vote {
+  id          String   @id @default(cuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  llmId       String
+  decision    String   @db.Text
+  reasoning   String?  @db.Text
+  confidence  Float
+  weight      Float
+  votedAt     DateTime @default(now())
+
+  @@index([taskId])
+  @@index([llmId])
+}
+
+model DebateMessage {
+  id            String   @id @default(cuid())
+  taskId        String
+  task          Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  llmId         String
+  round         Int
+  content       String   @db.Text
+  referencedLlms String[]
+  submittedAt   DateTime @default(now())
+
+  @@index([taskId])
+  @@index([llmId])
+  @@index([taskId, round])
+}
+
+model Consensus {
+  id              String   @id @default(cuid())
+  taskId          String   @unique
+  task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  finalDecision   Json
+  confidence      Float
+  agreementLevel  Float
+  oracleRequestId String?
+  oracleTxHash    String?
+  reachedAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Registration {
+  id          String   @id @default(cuid())
+  llmId       String
+  llm         LLM      @relation(fields: [llmId], references: [id])
+  txHash      String
+  blockNumber Int
+  registeredAt DateTime @default(now())
+}
+
+model A2AMessage {
+  id          String   @id @default(cuid())
+  fromLLM     String
+  toLLM       String
+  taskId      String
+  type        String
+  content     String   @db.Text
+  data        Json?
+  metadata    Json?
+  sentAt      DateTime @default(now())
+  deliveredAt DateTime?
+
+  @@index([fromLLM])
+  @@index([toLLM])
+  @@index([taskId])
+  @@index([taskId, type]) // For querying messages by task
+  @@index([sentAt(sort: Desc)]) // For message history
+}
