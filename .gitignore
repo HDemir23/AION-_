@@ -161,3 +161,28 @@ test-ws.html
 
 AGENTS.md
 CLAUDE.md
+
+# --- added by RAf sync 2026-10-04 ---
+.expo/
+target/
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+venv/
+.venv/
+__pycache__/
+*.pyc
+test-ledger/
+.anchor/
+.parcel-cache/
+.vercel/
+.gradle/
+*.pem
+id.json
+*keypair*.json
+12word*
+*mnemonic*
+.claude/settings.local.json
+cache/
+broadcast/*/31337/
